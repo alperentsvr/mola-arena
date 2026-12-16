@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mola Arena - şarj molası oyunu demosu</title>
+<meta name="claude:search" content="Araç ekranı boyutunda, şarj istasyonunda bekleyen Togg sürücülerinin birbirine karşı oynadığı kısa oyunların tıklanabilir demosu. 20 soru yarışı, hızlı bilgi turu ve 30 saniye kelime oyunu; aynı istasyondakilerle ya da uzaktaki sürücülerle eşleşme, arkadaş ekleme, çevrim içi sayısı, başarımlar ve isteğe bağlı ilçe, il ve Türkiye sıralamaları. Vites park dışına alınınca oyun durur.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0e1013; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8eaed; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #stage { width: 1280px; height: 720px; background: #181b20; border: 1px solid #2a2e35; position: relative; overflow: hidden; transform-origin: center center; }
+  header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid #2a2e35; font-size: 15px; color: #aab0b8; }
+  header b { color: #e8eaed; font-size: 18px; font-weight: 600; }
+  .car { display: flex; gap: 18px; align-items: center; }
+  .pill { padding: 4px 10px; border: 1px solid #3a3f47; border-radius: 4px; }
+  .ok { color: #7fd1a0; border-color: #2f5a41; }
+  .bad { color: #f0a36b; border-color: #6a4426; }
+  main { position: absolute; top: 56px; left: 0; right: 0; bottom: 64px; padding: 28px 40px; }
+  footer { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; border-top: 1px solid #2a2e35; display: flex; align-items: center; gap: 16px; padding: 0 24px; font-size: 14px; color: #8a9099; }
+  footer .lbl { min-width: 130px; }
+  .bar { flex: 1; height: 10px; background: #262a31; border-radius: 5px; overflow: hidden; }
+  .bar > div { height: 100%; background: #3aa0c8; width: 30%; }
+  h1 { font-size: 30px; font-weight: 600; margin: 0 0 8px; }
+  h2 { font-size: 22px; font-weight: 600; margin: 0 0 14px; }
+  p { color: #aab0b8; font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
+  button { font: inherit; font-size: 19px; background: #262a31; color: #e8eaed; border: 1px solid #3a3f47; border-radius: 6px; padding: 14px 22px; cursor: pointer; }
+  button:hover { background: #2e333b; }
+  button.main { background: #2d7fa3; border-color: #2d7fa3; color: #fff; }
+  button.main:hover { background: #3590b8; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=text] { font: inherit; font-size: 20px; background: #0f1114; color: #e8eaed; border: 1px solid #3a3f47; border-radius: 6px; padding: 12px 14px; width: 320px; }
+  .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  .box { border: 1px solid #2a2e35; border-radius: 8px; padding: 18px 20px; background: #1d2026; }
+  .list div { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #2a2e35; font-size: 18px; }
+  .list div:last-child { border-bottom: 0; }
+  .muted { color: #8a9099; font-size: 15px; }
+  .score { display: flex; gap: 40px; font-size: 22px; margin-bottom: 18px; }
+  .score span b { font-size: 30px; margin-left: 8px; }
+  .timer { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  .opts button { text-align: left; padding: 20px 22px; font-size: 21px; }
+  .opts button.right { background: #1f4a33; border-color: #2f7a52; }
+  .opts button.wrong { background: #4d2a22; border-color: #8a4433; }
+  .letters { display: flex; gap: 10px; margin: 16px 0; }
+  .letters button { width: 70px; height: 70px; font-size: 30px; font-weight: 600; padding: 0; }
+  .letters button.used { opacity: .3; }
+  .current { font-size: 32px; letter-spacing: 4px; min-height: 46px; border-bottom: 1px solid #3a3f47; margin-bottom: 14px; }
+  .found { display: flex; flex-wrap: wrap; gap: 8px; max-height: 120px; overflow: auto; }
+  .found span { padding: 4px 10px; border: 1px solid #3a3f47; border-radius: 4px; font-size: 16px; }
+  #overlay { position: absolute; inset: 56px 0 64px 0; background: rgba(14,16,19,.94); display: none; align-items: center; justify-content: center; text-align: center; z-index: 5; }
+  #overlay .box { max-width: 620px; }
+  #toast { position: absolute; right: 24px; bottom: 80px; background: #262a31; border: 1px solid #3a3f47; border-radius: 6px; padding: 12px 16px; font-size: 16px; display: none; z-index: 6; }
+  .controls { position: fixed; left: 10px; bottom: 10px; font-size: 12px; color: #6b717a; max-width: 360px; }
+  .box.scroll { overflow: auto; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { padding: 7px 12px; font-size: 15px; }
+  .list button.sm, button.sm { padding: 7px 12px; font-size: 15px; }
+  .me-row { background: #1f2a33; }
+  .badge { display: inline-block; padding: 2px 8px; border: 1px solid #3a3f47; border-radius: 4px; font-size: 13px; color: #aab0b8; margin-left: 6px; }
+  .ach { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ach div { border: 1px solid #2a2e35; border-radius: 6px; padding: 10px 12px; font-size: 15px; }
+  .ach div b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .ach div.off { opacity: .45; }
+  .ach div.on { border-color: #2f5a41; }
+  .modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 20px; }
+  .modes button { text-align: left; padding: 20px; }
+  .modes button small { display: block; color: #aab0b8; font-size: 15px; margin-top: 6px; line-height: 1.4; }
+  .race { display: grid; grid-template-columns: 160px 1fr 60px; gap: 10px; align-items: center; font-size: 17px; margin-bottom: 8px; }
+  .race .bar > div { width: 0; }
+  .race .bar.op > div { background: #c88a3a; }
+  select { font: inherit; font-size: 18px; background: #0f1114; color: #e8eaed; border: 1px solid #3a3f47; border-radius: 6px; padding: 10px 12px; }
+  label.chk { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; color: #aab0b8; margin-top: 12px; }
+  label.chk input { width: 20px; height: 20px; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <header>
+    <div><b>Mola Arena</b> &nbsp; şarj molası oyunları</div>
+    <div class="car">
+      <span class="muted" title="Demo sayısı">Çevrim içi <b id="onlineN" style="font-size:15px;color:#e8eaed">0</b> · istasyonda <b id="hereN" style="font-size:15px;color:#e8eaed">1</b></span>
+      <span id="stationLbl" class="muted">Örnek Trugo İstasyonu</span>
+      <button id="gearBtn" style="padding:6px 12px;font-size:15px">Vites: P</button>
+      <span id="gearLbl" class="pill ok">Park halinde</span>
+    </div>
+  </header>
+  <main id="main"></main>
+  <footer>
+    <span class="lbl">Şarj: <b id="chargePct">30</b>%</span>
+    <div class="bar"><div id="chargeBar"></div></div>
+    <span id="chargeEta">Hedef %80</span>
+  </footer>
+  <div id="overlay"><div class="box">
+    <h2>Oyun durduruldu</h2>
+    <p>Araç park halinde değil. Güvenlik için oyunlar sadece vites P'deyken açılır. Vitesi tekrar P'ye aldığında kaldığın yerden devam edersin.</p>
+  </div></div>
+  <div id="toast"></div>
+</div></div>
+<div class="controls">Demo notu: Aynı sayfayı iki sekmede açarsan iki araç aynı istasyonda birbirini görür. Uzaktaki sürücüler, çevrim içi sayısı ve sıralamalardaki diğer oyuncular örnek veridir; onlarla oynarken rakibi bilgisayar oynar. Üstteki düğme aracın vitesini taklit eder.</div>
+
+<script>
+(function () {
+  const stage = document.getElementById('stage');
+  function fit() {
+    const s = Math.min(window.innerWidth / 1290, window.innerHeight / 730, 1.5);
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit); fit();
+
+  // ---------- içerik ----------
+  // [kategori, soru, şıklar, doğru şık]
+  const QUIZ = [
+    ['Şehirler ve yerler', 'Pamukkale travertenleri hangi ildedir?', ['Denizli', 'Muğla', 'Aydın', 'Antalya'], 0],
+    ['Şehirler ve yerler', 'Peribacalarıyla ünlü bölge hangisidir?', ['Kapadokya', 'Trakya', 'Uludağ', 'Abant'], 0],
+    ['Şehirler ve yerler', 'Sümela Manastırı hangi ildedir?', ['Rize', 'Artvin', 'Trabzon', 'Giresun'], 2],
+    ['Şehirler ve yerler', 'Efes Antik Kenti hangi ildedir?', ['İzmir', 'Manisa', 'Aydın', 'Denizli'], 0],
+    ['Şehirler ve yerler', 'Nemrut Dağı heykelleri hangi ildedir?', ['Malatya', 'Adıyaman', 'Elazığ', 'Şanlıurfa'], 1],
+    ['Şehirler ve yerler', 'Türkiye\'nin yüzölçümü en büyük gölü hangisidir?', ['Tuz Gölü', 'Beyşehir Gölü', 'Van Gölü', 'Eğirdir Gölü'], 2],
+    ['Şehirler ve yerler', 'Ani Harabeleri hangi ildedir?', ['Ardahan', 'Kars', 'Iğdır', 'Erzurum'], 1],
+    ['Şehirler ve yerler', 'Tarihi Osmanlı evleriyle bilinen Safranbolu hangi ilin ilçesidir?', ['Bartın', 'Kastamonu', 'Karabük', 'Zonguldak'], 2],
+    ['Şehirler ve yerler', 'Zeugma Mozaik Müzesi hangi ildedir?', ['Gaziantep', 'Adana', 'Hatay', 'Kahramanmaraş'], 0],
+    ['Şehirler ve yerler', 'Uzungöl hangi ildedir?', ['Rize', 'Trabzon', 'Gümüşhane', 'Bayburt'], 1],
+    ['Şehirler ve yerler', 'Göbeklitepe hangi ildedir?', ['Mardin', 'Diyarbakır', 'Şanlıurfa', 'Adıyaman'], 2],
+    ['Şehirler ve yerler', 'Hasankeyf hangi ildedir?', ['Batman', 'Siirt', 'Mardin', 'Bitlis'], 0],
+    ['Şehirler ve yerler', 'Osmangazi Köprüsü hangi körfezin üzerindedir?', ['Gemlik Körfezi', 'İzmit Körfezi', 'Edremit Körfezi', 'Saros Körfezi'], 1],
+    ['Şehirler ve yerler', 'Birecik\'teki kelaynak kuşları hangi ildedir?', ['Şanlıurfa', 'Gaziantep', 'Mardin', 'Diyarbakır'], 0],
+    ['Yöresel lezzetler', 'İskender kebabıyla özdeşleşen şehir hangisidir?', ['Adana', 'Bursa', 'Gaziantep', 'Konya'], 1],
+    ['Yöresel lezzetler', 'Künefe denince akla ilk gelen il hangisidir?', ['Kilis', 'Hatay', 'Mersin', 'Malatya'], 1],
+    ['Yöresel lezzetler', 'Cağ kebabı hangi ilin yemeğidir?', ['Erzurum', 'Kars', 'Sivas', 'Van'], 0],
+    ['Yöresel lezzetler', 'Pişmaniyesiyle ünlü il hangisidir?', ['Sakarya', 'Bolu', 'Kocaeli', 'Düzce'], 2],
+    ['Yöresel lezzetler', 'Cezerye hangi ilin tatlısıdır?', ['Adana', 'Mersin', 'Gaziantep', 'Hatay'], 1],
+    ['Yöresel lezzetler', 'Tantuni hangi ilin lezzetidir?', ['Mersin', 'Antalya', 'Muğla', 'Osmaniye'], 0],
+    ['Yöresel lezzetler', 'Testi kebabı en çok hangi bölgeyle özdeşleşir?', ['Kapadokya', 'Ege', 'Trakya', 'Karadeniz'], 0],
+    ['Yöresel lezzetler', 'Etli ekmeğiyle ünlü il hangisidir?', ['Kayseri', 'Konya', 'Aksaray', 'Niğde'], 1],
+    ['Yöresel lezzetler', 'Kestane şekeriyle ünlü il hangisidir?', ['Bursa', 'Sinop', 'Bolu', 'Aydın'], 0],
+    ['Yöresel lezzetler', 'Antep fıstığı adını hangi ilden alır?', ['Şanlıurfa', 'Gaziantep', 'Siirt', 'Adıyaman'], 1],
+    ['Yöresel lezzetler', 'Hamsi ve mıhlama hangi bölgenin mutfağıyla özdeşleşir?', ['Ege', 'Akdeniz', 'Karadeniz', 'İç Anadolu'], 2],
+    ['Elektrikli araç ve yol', 'Togg araçları hangi ilçedeki tesiste üretiliyor?', ['İnegöl', 'Gebze', 'Gemlik', 'Mudanya'], 2],
+    ['Elektrikli araç ve yol', 'Togg\'un ilk seri üretim modelinin adı nedir?', ['T8X', 'T10X', 'T10F', 'TX1'], 1],
+    ['Elektrikli araç ve yol', 'Togg\'un şarj ağının adı nedir?', ['Trugo', 'Trumore', 'Truzero', 'TruOS'], 0],
+    ['Elektrikli araç ve yol', 'Togg\'un dijital mobilite uygulamasının adı nedir?', ['Trugo', 'Trumore', 'Tru.Store', 'Trulink'], 1],
+    ['Elektrikli araç ve yol', 'Elektrikli araç batarya kapasitesi hangi birimle ölçülür?', ['kW', 'kWh', 'Volt', 'Amper'], 1],
+    ['Elektrikli araç ve yol', 'Hızlı şarj istasyonları aracı hangi akımla şarj eder?', ['Alternatif akım (AC)', 'Doğru akım (DC)', 'İkisi de değil', 'Trifaze AC'], 1],
+    ['Elektrikli araç ve yol', 'Frenlerken enerjinin bataryaya geri kazanılmasına ne denir?', ['Rejeneratif frenleme', 'ABS', 'Motor freni', 'Retarder'], 0],
+    ['Elektrikli araç ve yol', 'Kırmızı kenarlı üçgen trafik işaretleri genel olarak ne bildirir?', ['Yasak', 'Tehlike uyarısı', 'Bilgi', 'Zorunlu yön'], 1],
+    ['Elektrikli araç ve yol', 'Mavi zemin üzerinde beyaz "P" levhası ne anlama gelir?', ['Park yeri', 'Polis noktası', 'Park etmek yasak', 'Otopark ücretli değil'], 0]
+  ];
+
+  const WORDSETS = [
+    { letters: 'KALEMTİ', words: ['KAL','KALE','KALEM','KAT','KATİL','KALİTE','MAKET','METAL','ALET','TEL','KEL','KİL','KİM','TAK','TAM','TEK','EMLAK','İLK','İLET','MAL','EKİM','TALİM','LAİK','TEKİL','MİL','ETİK'] },
+    { letters: 'SEYAHAT', words: ['SAAT','SET','SEYAHAT','HASTA','HAS','HAT','HAYAT','TAS','YAS','YAT','ATA','HASET','YASA','SAHA','HASAT','AYET','TAY','YAHT'] },
+    { letters: 'KOLAYUC', words: ['YOL','KOL','KOLAY','YOLCU','OLAY','ULAK','OKUL','KOCA','OYA','KUL','KOY','OLUK','YOKLA','KOLA','LOCA'] },
+    { letters: 'TRABZON', words: ['TRABZON','ORTA','TORBA','NOT','TON','ZOR','BAR','NAZ','ORAN','ARZ','TARZ','BOZA','ZAT','NAR','TAR','ROTA','BARON','OZAN','ZORBA'] }
+  ];
+
+  // ---------- tohumlu rastgele ----------
+  function rng(seed) { let s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function shuffle(arr, r) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  // ---------- bölgeler ve örnek veriler ----------
+  const REGIONS = {
+    'Ankara': ['Çankaya', 'Etimesgut', 'Keçiören', 'Yenimahalle', 'Gölbaşı', 'Sincan'],
+    'İstanbul': ['Kadıköy', 'Beşiktaş', 'Ataşehir', 'Pendik', 'Başakşehir', 'Sarıyer'],
+    'İzmir': ['Bornova', 'Karşıyaka', 'Konak', 'Çiğli', 'Buca'],
+    'Bursa': ['Nilüfer', 'Osmangazi', 'Gemlik', 'Mudanya'],
+    'Antalya': ['Muratpaşa', 'Konyaaltı', 'Kepez', 'Alanya'],
+    'Eskişehir': ['Tepebaşı', 'Odunpazarı']
+  };
+  const NAMES = ['Deniz', 'Mert', 'Ece', 'Burak', 'Selin', 'Kaan', 'Zeynep', 'Emre', 'Aslı', 'Can', 'Elif', 'Onur', 'Defne', 'Barış', 'İrem', 'Tolga', 'Melis', 'Cem', 'Nazlı', 'Arda'];
+  function seedOf(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function samplePlayers(key, n, lo, hi) {
+    const r = rng(seedOf(key)), names = shuffle(NAMES, r);
+    return names.slice(0, n).map(nm => ({ name: nm, pts: lo + Math.floor(r() * (hi - lo)) }));
+  }
+  // uzaktaki sürücüler (örnek)
+  const REMOTE = [
+    ['Zeynep', 'İzmir', 'Bornova'], ['Burak', 'İstanbul', 'Pendik'], ['Selin', 'Ankara', 'Çankaya'],
+    ['Kaan', 'Bursa', 'Nilüfer'], ['Elif', 'Antalya', 'Konyaaltı'], ['Onur', 'Eskişehir', 'Tepebaşı'], ['Defne', 'Ankara', 'Etimesgut']
+  ].map((x, i) => ({ id: 'r' + i, name: x[0], city: x[1], dist: x[2], remote: true }));
+
+  const ACH = [
+    ['ilk', 'İlk mola', 'İlk oyununu bitir.'],
+    ['galip', 'İlk galibiyet', 'Bir turu kazan.'],
+    ['seri', 'Seri', 'Üst üste 5 soruyu doğru bil.'],
+    ['tam', 'Kusursuz', '20 soru yarışında 20 doğru yap.'],
+    ['simsek', 'Şimşek', '20 soru yarışını 90 saniyenin altında bitir.'],
+    ['kelimeci', 'Kelimeci', '30 saniyede 6 kelime bul.'],
+    ['komsu', 'Komşu', 'Aynı istasyondaki biriyle oyna.'],
+    ['uzak', 'Uzun yol', 'Başka şehirdeki bir sürücüyle oyna.'],
+    ['sosyal', 'Sosyal', 'İlk arkadaşını ekle.'],
+    ['bolge', 'Bölge birincisi', 'İlçe sıralamasında birinci ol.'],
+    ['sarj', 'Şarj dostu', 'Şarj hedefe ulaşırken oyunda ol.'],
+    ['on', 'Müdavim', '10 oyun bitir.']
+  ];
+
+  // ---------- kalıcı kayıt (bu cihazda) ----------
+  const STORE = 'mola-arena-v2';
+  function load() { try { return JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) { return {}; } }
+  const saved = load();
+  const prof = Object.assign({ name: '', city: 'Ankara', dist: 'Etimesgut', share: false, points: 0, games: 0, wins: 0, ach: {}, friends: [], board: [] }, saved);
+  function persist() { try { localStorage.setItem(STORE, JSON.stringify(prof)); } catch (e) {} }
+
+  // ---------- durum ----------
+  const me = { id: Math.random().toString(36).slice(2, 9), name: prof.name };
+  const state = { gear: 'P', charge: 30, peers: {}, screen: 'start', game: null, paused: false, left: 'istasyon', right: 'istasyon' };
+  const bc = ('BroadcastChannel' in window) ? new BroadcastChannel('mola-arena-demo') : null;
+  const main = document.getElementById('main');
+  const $ = (id) => document.getElementById(id);
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function send(msg) { if (bc) bc.postMessage(Object.assign({ from: me.id, name: me.name }, msg)); }
+  function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 3500); }
+  function unlock(k) {
+    if (prof.ach[k]) return;
+    prof.ach[k] = Date.now(); persist();
+    const a = ACH.find(x => x[0] === k); if (a) setTimeout(() => toast('Başarım kazandın: ' + a[1]), 400);
+  }
+  const MODES = {
+    yaris: ['20 soru yarışı', 'Aynı 20 soru, kendi hızında. Daha çok doğru bilen kazanır, eşitlikte önce bitiren.'],
+    hizli: ['Hızlı tur', '7 soru, her soru 12 saniye. Hızlı ve seri doğrular ek puan.'],
+    kelime: ['30 saniye kelime', 'Aynı harflerden 30 saniyede en çok kelimeyi kuran kazanır.']
+  };
+
+  // ---------- araç: vites ve şarj ----------
+  $('gearBtn').onclick = () => setGear(state.gear === 'P' ? 'D' : 'P', true);
+  function setGear(g, local) {
+    state.gear = g;
+    $('gearBtn').textContent = 'Vites: ' + g;
+    $('gearLbl').textContent = g === 'P' ? 'Park halinde' : 'Araç hareket edebilir';
+    $('gearLbl').className = 'pill ' + (g === 'P' ? 'ok' : 'bad');
+    const stop = g !== 'P';
+    $('overlay').style.display = stop ? 'flex' : 'none';
+    if (state.game) {
+      state.paused = stop || state.game.oppPaused;
+      if (local && !state.game.opp.bot) send({ t: 'pause', to: state.game.opp.id, on: stop });
+    }
+  }
+  setInterval(() => {
+    if (state.charge < 80) {
+      state.charge = Math.min(80, state.charge + 0.5);
+      $('chargePct').textContent = Math.round(state.charge);
+      $('chargeBar').style.width = state.charge + '%';
+      const left = Math.ceil((80 - state.charge) / 0.5 * 2);
+      $('chargeEta').textContent = state.charge >= 80 ? 'Şarj tamam' : 'Hedef %80, demo süresiyle ~' + left + ' sn';
+      if (state.charge >= 80) { toast('Şarj %80\'e ulaştı. Oyunun kaydedildi, istediğin zaman yola çıkabilirsin.'); if (state.game) unlock('sarj'); }
+    }
+  }, 2000);
+  $('chargeBar').style.width = '30%';
+
+  // çevrim içi sayısı (örnek taban + gerçek sekmeler)
+  let onlineBase = 1180 + Math.floor(Math.random() * 120);
+  function drawOnline() {
+    const here = 1 + Object.keys(state.peers).length;
+    $('onlineN').textContent = (onlineBase + here).toLocaleString('tr-TR');
+    $('hereN').textContent = here;
+  }
+  setInterval(() => { onlineBase += Math.round((Math.random() - 0.5) * 12); drawOnline(); }, 3000);
+  drawOnline();
+
+  // ---------- istasyondaki araçlar (sekmeler arası) ----------
+  if (bc) {
+    bc.onmessage = (e) => onMsg(e.data);
+    setInterval(() => { if (me.name) send({ t: 'hello', busy: !!state.game }); }, 1500);
+    setInterval(() => {
+      const now = Date.now(); let changed = false;
+      for (const k in state.peers) if (now - state.peers[k].seen > 5000) { delete state.peers[k]; changed = true; }
+      if (changed) { drawOnline(); if (state.screen === 'lobby') lobby(); }
+    }, 2000);
+  }
+  function isFriend(name) { return prof.friends.some(f => f.name === name); }
+  function addFriend(name, where) {
+    if (!name || isFriend(name)) return;
+    prof.friends.push({ name, where: where || '' }); persist(); unlock('sosyal');
+    toast(name + ' arkadaşlarına eklendi.');
+  }
+  function onMsg(m) {
+    if (m.from === me.id) return;
+    if (m.t === 'hello') {
+      const known = state.peers[m.from];
+      state.peers[m.from] = { id: m.from, name: m.name, busy: m.busy, seen: Date.now() };
+      if (!known) drawOnline();
+      if (state.screen === 'lobby' && (!known || known.busy !== m.busy)) lobby();
+      return;
+    }
+    if (m.to !== me.id) return;
+    if (m.t === 'friend') { if (!isFriend(m.name)) { addFriend(m.name, 'Bu istasyonda tanıştınız'); } if (state.screen === 'lobby') lobby(); return; }
+    if (m.t === 'invite' && state.screen === 'lobby' && !state.game) showInvite(m);
+    if (m.t === 'accept' && state.pendingInvite === m.mode) { state.pendingInvite = null; startGame(m.mode, m.seed, { id: m.from, name: m.name, bot: false }); }
+    if (m.t === 'decline') { state.pendingInvite = null; toast(m.name + ' daveti kabul etmedi.'); lobby(); }
+    if (!state.game || m.from !== state.game.opp.id) return;
+    if (m.t === 'score') { state.game.oppScore = m.score; if (m.prog != null) state.game.oppProg = m.prog; if (m.done) state.game.oppDone = m.done; drawScore(); }
+    if (m.t === 'pause') { state.game.oppPaused = m.on; state.paused = m.on || state.gear !== 'P'; toast(m.on ? m.name + ' aracını hareket ettirdi, oyun bekliyor.' : m.name + ' tekrar park etti, oyun sürüyor.'); }
+    if (m.t === 'leave') { toast(m.name + ' oyundan ayrıldı.'); finish(true); }
+  }
+
+  // ---------- giriş ----------
+  function regionSelects() {
+    return '<div class="row"><select id="citySel">' + Object.keys(REGIONS).map(c => '<option' + (c === prof.city ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
+      '<select id="distSel">' + REGIONS[prof.city].map(d => '<option' + (d === prof.dist ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></div>' +
+      '<label class="chk"><input type="checkbox" id="shareChk"' + (prof.share ? ' checked' : '') + '><span>İlçemi sıralamada göster. Kapalıyken bölge sıralamasında görünmezsin, sadece istasyon ve Türkiye sıralamasına girersin.</span></label>';
+  }
+  function bindRegion() {
+    $('citySel').onchange = () => { prof.city = $('citySel').value; prof.dist = REGIONS[prof.city][0]; $('distSel').innerHTML = REGIONS[prof.city].map(d => '<option>' + d + '</option>').join(''); };
+  }
+  function readRegion() { prof.city = $('citySel').value; prof.dist = $('distSel').value; prof.share = $('shareChk').checked; persist(); }
+  function start() {
+    state.screen = 'start';
+    main.innerHTML =
+      '<div class="cols"><div>' +
+      '<h1>Şarj molası, rakibin yanındaki şarj ünitesinde.</h1>' +
+      '<p>Aynı istasyonda şarj olan Togg\'lar birbirini görür ve 1 ile 3 dakikalık kısa oyunlarda karşılaşır. Yanında kimse yoksa uzaktaki bir Togg sürücüsüyle eşleşirsin. Oyunlar sadece araç park halindeyken açılır.</p>' +
+      '<p class="muted">Bu bir tasarım demosudur. Araç verisi, istasyon, çevrim içi sayısı ve diğer oyuncular taklit edilir.</p>' +
+      '</div><div class="box"><h2>Oyuncu adın</h2>' +
+      '<div class="row"><input id="nameIn" type="text" maxlength="16" placeholder="Örn. Alperen" value="' + esc(prof.name) + '"></div>' +
+      '<p class="muted" style="margin:16px 0 8px">Bölgen (isteğe bağlı)</p>' + regionSelects() +
+      '<div class="row" style="margin-top:18px"><button class="main" id="goBtn">İstasyona gir</button></div>' +
+      '<p class="muted" style="margin-top:12px">Gerçek üründe ad Trumore hesabından gelir. Bölge, sürücü izin verirse aracın kayıtlı adresinden ya da istasyonun ilçesinden alınır.</p></div></div>';
+    bindRegion();
+    $('goBtn').onclick = () => {
+      const v = $('nameIn').value.trim(); me.name = v || 'Sürücü ' + me.id.slice(0, 3).toUpperCase();
+      prof.name = me.name; readRegion(); send({ t: 'hello', busy: false }); lobby();
+    };
+    $('nameIn').onkeydown = (e) => { if (e.key === 'Enter') $('goBtn').click(); };
+  }
+
+  // ---------- sıralamalar ----------
+  function rowHtml(i, name, pts, extra, mine) {
+    return '<div class="' + (mine ? 'me-row' : '') + '"><span>' + (i + 1) + '. ' + esc(name) + (extra ? ' <span class="muted">· ' + esc(extra) + '</span>' : '') + '</span><b>' + pts.toLocaleString('tr-TR') + '</b></div>';
+  }
+  function distBoard() {
+    const list = samplePlayers(prof.city + '/' + prof.dist, 7, 40, 330);
+    if (prof.share && prof.points > 0) list.push({ name: me.name, pts: prof.points, mine: true });
+    list.sort((a, b) => b.pts - a.pts);
+    return list;
+  }
+  function checkRegionFirst() { if (prof.share && prof.points > 0) { const l = distBoard(); if (l[0].mine) unlock('bolge'); } }
+  function rightHtml() {
+    const t = state.right;
+    if (t === 'istasyon') {
+      const b = prof.board;
+      return b.length ? b.map((r, i) => rowHtml(i, r.name, r.pts, MODES[r.mode] ? MODES[r.mode][0] : '', r.name === me.name)).join('') + '<p class="muted" style="margin-top:10px">Bu istasyonda bugün oynanan turlar.</p>' : '<p class="muted">Bu istasyonda bugün henüz tur oynanmadı. İlk turu sen oyna.</p>';
+    }
+    if (t === 'ilce') {
+      if (!prof.share) return '<p>İlçe sıralaması kapalı. Bölgeni paylaşırsan ' + esc(prof.city + ' ' + prof.dist) + ' sıralamasına girersin.</p><button class="sm main" id="shareOn">İlçemi göster</button>';
+      const l = distBoard();
+      const myRank = l.findIndex(x => x.mine);
+      return '<p class="muted" style="margin:0 0 6px">' + esc(prof.city + ' · ' + prof.dist) + ' haftalık sıralama' + (myRank === 0 ? ' · sen birincisin' : '') + '</p>' +
+        l.map((r, i) => rowHtml(i, r.name, r.pts, '', r.mine)).join('') + (myRank < 0 ? '<p class="muted" style="margin-top:8px">Bir tur oynayınca listeye girersin.</p>' : '');
+    }
+    if (t === 'il') {
+      const r = rng(seedOf('il/' + prof.city));
+      const l = REGIONS[prof.city].map(d => ({ name: d, pts: 1200 + Math.floor(r() * 5000) })).sort((a, b) => b.pts - a.pts);
+      return '<p class="muted" style="margin:0 0 6px">' + esc(prof.city) + ' ilçeleri, haftalık toplam puan</p>' +
+        l.map((x, i) => rowHtml(i, x.name, x.pts, i === 0 ? 'birincisi: ' + samplePlayers(prof.city + '/' + x.name, 1, 300, 330)[0].name : '', x.name === prof.dist)).join('');
+    }
+    if (t === 'turkiye') {
+      const l = Object.keys(REGIONS).map(c => ({ name: c, pts: 0 }));
+      l.forEach(x => { const r = rng(seedOf('tr/' + x.name)); x.pts = 6000 + Math.floor(r() * 14000); });
+      l.sort((a, b) => b.pts - a.pts);
+      return '<p class="muted" style="margin:0 0 6px">Şehirler, haftalık toplam puan</p>' + l.map((x, i) => rowHtml(i, x.name, x.pts, '', false)).join('');
+    }
+    if (t === 'basarim') {
+      const n = Object.keys(prof.ach).length;
+      return '<p class="muted" style="margin:0 0 8px">' + n + ' / ' + ACH.length + ' başarım · gerçek üründe Trumore profiline işlenir</p><div class="ach">' +
+        ACH.map(a => '<div class="' + (prof.ach[a[0]] ? 'on' : 'off') + '"><b>' + (prof.ach[a[0]] ? '✓ ' : '') + a[1] + '</b>' + a[2] + '</div>').join('') + '</div>';
+    }
+    return '';
+  }
+  function leftHtml() {
+    const t = state.left;
+    if (t === 'istasyon') {
+      const peers = Object.values(state.peers);
+      let list = peers.map(p => '<div><span>' + esc(p.name) + ' <span class="muted">' + (p.busy ? '· oyunda' : '· şarjda, müsait') + '</span></span><span class="row">' +
+        (isFriend(p.name) ? '<span class="badge">arkadaş</span>' : '<button class="sm" data-fr="' + p.id + '">Arkadaş ekle</button>') +
+        (p.busy ? '' : '<button class="sm main" data-pick="' + p.id + '">Davet et</button>') + '</span></div>').join('');
+      if (!peers.length) list = '<p class="muted">Bu istasyonda şu an başka Togg yok. Uzaktaki bir sürücüyle oynayabilirsin.</p>';
+      return list + (bc ? '' : '<p class="muted">Bu tarayıcı sekmeler arası bağlantıyı desteklemiyor.</p>');
+    }
+    if (t === 'uzak') {
+      return REMOTE.map(p => '<div><span>' + esc(p.name) + ' <span class="muted">· ' + esc(p.city + ' ' + p.dist) + ', şarjda</span></span><span class="row">' +
+        (isFriend(p.name) ? '<span class="badge">arkadaş</span>' : '<button class="sm" data-rfr="' + p.id + '">Arkadaş ekle</button>') +
+        '<button class="sm main" data-rpick="' + p.id + '">Oyna</button></span></div>').join('');
+    }
+    if (t === 'arkadas') {
+      if (!prof.friends.length) return '<p class="muted">Henüz arkadaşın yok. İstasyonda ya da uzakta oynadığın sürücüleri ekleyebilirsin.</p>';
+      return prof.friends.map(f => {
+        const here = Object.values(state.peers).find(p => p.name === f.name);
+        const rem = REMOTE.find(p => p.name === f.name);
+        const status = here ? 'bu istasyonda' : rem ? 'çevrim içi, ' + rem.city : 'çevrim dışı';
+        const btn = here && !here.busy ? '<button class="sm main" data-pick="' + here.id + '">Davet et</button>' : rem ? '<button class="sm main" data-rpick="' + rem.id + '">Oyna</button>' : '';
+        return '<div><span>' + esc(f.name) + ' <span class="muted">· ' + status + '</span></span><span class="row">' + btn + '</span></div>';
+      }).join('');
+    }
+    return '';
+  }
+  function lobby() {
+    state.screen = 'lobby';
+    const tabsL = [['istasyon', 'Bu istasyon'], ['uzak', 'Uzaktaki sürücüler'], ['arkadas', 'Arkadaşlar']];
+    const tabsR = [['istasyon', 'İstasyon'], ['ilce', 'İlçem'], ['il', prof.city], ['turkiye', 'Türkiye'], ['basarim', 'Başarımlar']];
+    main.innerHTML =
+      '<div class="cols" style="height:100%"><div class="box scroll"><div class="tabs">' +
+      tabsL.map(x => '<button data-lt="' + x[0] + '" class="' + (state.left === x[0] ? 'main' : '') + '">' + x[1] + '</button>').join('') +
+      '</div><div class="list">' + leftHtml() + '</div>' +
+      (state.pendingInvite ? '<p class="muted" style="margin-top:12px">Davet gönderildi, cevap bekleniyor…</p>' : '') +
+      '<div class="row" style="margin-top:14px"><button id="randBtn">Rastgele rakip bul</button><span class="muted">Önce bu istasyona, sonra yakın istasyonlara bakar.</span></div>' +
+      '</div><div class="box scroll"><div class="tabs">' +
+      tabsR.map(x => '<button data-rt="' + x[0] + '" class="' + (state.right === x[0] ? 'main' : '') + '">' + esc(x[1]) + '</button>').join('') +
+      '</div><div class="list">' + rightHtml() + '</div></div></div>';
+    main.querySelectorAll('[data-lt]').forEach(b => b.onclick = () => { state.left = b.dataset.lt; lobby(); });
+    main.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { state.right = b.dataset.rt; lobby(); });
+    main.querySelectorAll('[data-fr]').forEach(b => b.onclick = () => { const p = state.peers[b.dataset.fr]; if (p) { addFriend(p.name, 'Bu istasyonda tanıştınız'); send({ t: 'friend', to: p.id }); } lobby(); });
+    main.querySelectorAll('[data-rfr]').forEach(b => b.onclick = () => { const p = REMOTE.find(x => x.id === b.dataset.rfr); if (p) addFriend(p.name, p.city); lobby(); });
+    main.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const p = state.peers[b.dataset.pick]; if (p) pickMode({ id: p.id, name: p.name, bot: false }); });
+    main.querySelectorAll('[data-rpick]').forEach(b => b.onclick = () => { const p = REMOTE.find(x => x.id === b.dataset.rpick); if (p) pickMode({ id: p.id, name: p.name, bot: true, remote: true, city: p.city }); });
+    const so = $('shareOn'); if (so) so.onclick = () => { prof.share = true; persist(); checkRegionFirst(); lobby(); };
+    $('randBtn').onclick = findRandom;
+  }
+  function findRandom() {
+    const free = Object.values(state.peers).filter(p => !p.busy);
+    if (free.length) return pickMode({ id: free[0].id, name: free[0].name, bot: false });
+    main.innerHTML = '<div class="box" style="max-width:640px;margin:60px auto;text-align:center"><h2>Rakip aranıyor…</h2><p>Bu istasyonda müsait kimse yok. Yakın istasyonlara bakılıyor.</p></div>';
+    setTimeout(() => {
+      if (state.screen !== 'lobby' && state.screen !== 'start') { /* zaten başka ekranda */ }
+      const p = REMOTE[Math.floor(Math.random() * REMOTE.length)];
+      toast(p.name + ' ile eşleştin (' + p.city + ' ' + p.dist + ').');
+      pickMode({ id: p.id, name: p.name, bot: true, remote: true, city: p.city });
+    }, 1600);
+  }
+  function pickMode(opp) {
+    state.screen = 'pick';
+    main.innerHTML = '<h2>' + esc(opp.name) + (opp.remote ? ' <span class="muted">· ' + esc(opp.city) + ', uzaktan</span>' : ' <span class="muted">· bu istasyonda</span>') + ' ile hangi oyun?</h2>' +
+      '<div class="modes">' + Object.keys(MODES).map(k => '<button data-m="' + k + '"><b>' + MODES[k][0] + '</b><small>' + MODES[k][1] + '</small></button>').join('') + '</div>' +
+      '<div class="row" style="margin-top:22px"><button id="backBtn">Geri</button></div>';
+    $('backBtn').onclick = lobby;
+    main.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+      const mode = b.dataset.m;
+      if (opp.bot) return startGame(mode, Math.floor(Math.random() * 1e9), opp);
+      state.pendingInvite = mode;
+      send({ t: 'invite', to: opp.id, mode });
+      lobby();
+    });
+  }
+  function showInvite(m) {
+    state.screen = 'invite';
+    const modeName = MODES[m.mode] ? MODES[m.mode][0] : m.mode;
+    main.innerHTML = '<div class="box" style="max-width:660px;margin:60px auto;text-align:center"><h2>' + esc(m.name) + ' seni ' + esc(modeName) + ' oyununa davet ediyor</h2>' +
+      '<p>' + esc(MODES[m.mode] ? MODES[m.mode][1] : '') + '</p><div class="row" style="justify-content:center"><button class="main" id="accBtn">Kabul et</button><button id="decBtn">Şimdi değil</button></div></div>';
+    $('accBtn').onclick = () => { const seed = Math.floor(Math.random() * 1e9); send({ t: 'accept', to: m.from, mode: m.mode, seed }); startGame(m.mode, seed, { id: m.from, name: m.name, bot: false }); };
+    $('decBtn').onclick = () => { send({ t: 'decline', to: m.from }); lobby(); };
+  }
+
+  // ---------- oyun ortak ----------
+  function startGame(mode, seed, opp) {
+    if (state.gear !== 'P') { toast('Oyun başlatmak için araç park halinde olmalı.'); lobby(); return; }
+    state.screen = 'game';
+    state.paused = false;
+    state.game = { mode, seed, opp, score: 0, oppScore: 0, oppProg: 0, oppDone: 0, oppPaused: false, r: rng(seed), timers: [], t0: Date.now() };
+    if (mode === 'yaris') race(); else if (mode === 'hizli') quiz(); else words();
+  }
+  function every(fn, ms) { const h = setInterval(() => { if (!state.paused) fn(); }, ms); state.game.timers.push(h); return h; }
+  function clearTimers() { if (state.game) state.game.timers.forEach(clearInterval); }
+  function scoreHtml(unit) {
+    const g = state.game;
+    return '<div class="score"><span>' + esc(me.name) + '<b id="myS">' + g.score + '</b></span><span>' + esc(g.opp.name) + (g.opp.remote ? ' <span class="muted">(' + esc(g.opp.city) + ')</span>' : '') + '<b id="opS">' + g.oppScore + '</b></span>' +
+      (unit ? '<span class="muted" style="align-self:center">' + unit + '</span>' : '') + '<span style="margin-left:auto" class="timer" id="tm"></span></div>';
+  }
+  function drawScore() {
+    const g = state.game; if (!g) return;
+    if ($('myS')) { $('myS').textContent = g.score; $('opS').textContent = g.oppScore; }
+    if (g.drawRace) g.drawRace();
+  }
+  function pushScore(extra) { const g = state.game; if (!g.opp.bot) send(Object.assign({ t: 'score', to: g.opp.id, score: g.score }, extra || {})); }
+  function addScore(n) { state.game.score += n; drawScore(); pushScore(); }
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  // ---------- 20 soru yarışı ----------
+  function race() {
+    const g = state.game, N = 20, LIMIT = 180;
+    const qs = shuffle(QUIZ, rng(g.seed)).slice(0, N);
+    let qi = 0, left = LIMIT, waiting = false, streak = 0, el = 0;
+    g.myDone = 0;
+    g.drawRace = () => {
+      if (!$('rMe')) return;
+      $('rMe').style.width = (qi / N * 100) + '%'; $('rMeN').textContent = qi + '/' + N;
+      $('rOp').style.width = (g.oppProg / N * 100) + '%'; $('rOpN').textContent = g.oppProg + '/' + N;
+    };
+    function frame(inner) {
+      main.innerHTML = scoreHtml('doğru') +
+        '<div class="race"><span>' + esc(me.name) + '</span><div class="bar"><div id="rMe"></div></div><span id="rMeN"></span></div>' +
+        '<div class="race"><span>' + esc(g.opp.name) + '</span><div class="bar op"><div id="rOp"></div></div><span id="rOpN"></span></div>' + inner;
+      $('tm').textContent = fmt(left); g.drawRace();
+    }
+    function advance() {
+      qi++; waiting = false;
+      if (qi >= N) { g.myDone = Math.max(el, 1); pushScore({ prog: qi, done: g.myDone }); } else pushScore({ prog: qi });
+      show();
+    }
+    function show() {
+      if (qi >= N) {
+        frame('<div class="box" style="margin-top:20px;text-align:center"><h2>20 soruyu bitirdin</h2><p>' + g.score + ' doğru, ' + g.myDone + ' saniye. Rakibin bitirmesi bekleniyor.</p></div>');
+        return;
+      }
+      const q = qs[qi];
+      const order = shuffle([0, 1, 2, 3], rng(g.seed + qi));
+      frame('<p class="muted" style="margin-top:10px">Soru ' + (qi + 1) + ' / ' + N + ' · ' + esc(q[0]) + ' · yanlış cevapta 2 saniye bekleme</p><h1 style="font-size:26px">' + esc(q[1]) + '</h1><div class="opts" style="margin-top:12px">' +
+        order.map(i => '<button data-i="' + i + '" style="padding:16px 20px;font-size:19px">' + esc(q[2][i]) + '</button>').join('') + '</div>');
+      main.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
+        if (state.paused || waiting || state.game !== g) return;
+        if (+b.dataset.i === q[3]) {
+          streak++; if (streak >= 5) unlock('seri');
+          g.score++; drawScore(); advance();
+        } else {
+          streak = 0; waiting = 2; b.className = 'wrong';
+          main.querySelector('[data-i="' + q[3] + '"]').className = 'right';
+        }
+      });
+    }
+    every(() => {
+      left--; el++;
+      if (waiting) { waiting--; if (!waiting) advance(); }
+      if ($('tm')) $('tm').textContent = fmt(Math.max(left, 0));
+      if (g.opp.bot && g.oppProg < N && g.r() < 0.22) { g.oppProg++; if (g.r() < 0.72) g.oppScore++; if (g.oppProg >= N) g.oppDone = el; drawScore(); }
+      if ((qi >= N && g.oppProg >= N) || left <= 0) {
+        if (qi >= N && g.score === N) unlock('tam');
+        if (qi >= N && g.myDone < 90) unlock('simsek');
+        finish(false);
+      }
+    }, 1000);
+    show();
+  }
+
+  // ---------- hızlı tur ----------
+  function quiz() {
+    const g = state.game;
+    const qs = shuffle(QUIZ, rng(g.seed)).slice(0, 7);
+    let qi = -1, left = 0, answered = false, streak = 0;
+    function next() {
+      qi++;
+      if (qi >= qs.length) return finish(false);
+      answered = false; left = 12;
+      const q = qs[qi];
+      const order = shuffle([0, 1, 2, 3], rng(g.seed + qi));
+      main.innerHTML = scoreHtml('puan') + '<p class="muted">Soru ' + (qi + 1) + ' / ' + qs.length + ' · ' + esc(q[0]) + ' · doğru cevap 10 puan, hızlı cevap +5, 3 doğru üst üste +5</p><h1>' + esc(q[1]) + '</h1><div class="opts">' +
+        order.map(i => '<button data-i="' + i + '">' + esc(q[2][i]) + '</button>').join('') + '</div>';
+      $('tm').textContent = left + ' sn';
+      main.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
+        if (answered || state.paused) return; answered = true;
+        const i = +b.dataset.i, right = i === q[3];
+        b.className = right ? 'right' : 'wrong';
+        if (!right) main.querySelector('[data-i="' + q[3] + '"]').className = 'right';
+        streak = right ? streak + 1 : 0;
+        if (streak >= 5) unlock('seri');
+        if (right) addScore(10 + (left >= 8 ? 5 : 0) + (streak >= 3 ? 5 : 0));
+      });
+      if (g.opp.bot) { g.botAt = { qi, at: 3 + Math.floor(g.r() * 7), ok: g.r() < 0.65 }; }
+    }
+    every(() => {
+      left--;
+      if ($('tm')) $('tm').textContent = Math.max(left, 0) + ' sn';
+      if (g.opp.bot && g.botAt && g.botAt.qi === qi && 12 - left === g.botAt.at && g.botAt.ok) { g.oppScore += 10 + (left >= 8 ? 5 : 0); drawScore(); }
+      if (left === 0 && !answered) { answered = true; streak = 0; const q = qs[qi]; const r = main.querySelector('[data-i="' + q[3] + '"]'); if (r) r.className = 'right'; }
+      if (left <= -2) next();
+    }, 1000);
+    next();
+  }
+
+  // ---------- 30 saniye kelime ----------
+  function words() {
+    const g = state.game, LIMIT = 30;
+    const set = WORDSETS[g.seed % WORDSETS.length];
+    const valid = new Set(set.words);
+    const found = new Set();
+    let cur = [], left = LIMIT;
+    const letters = shuffle(set.letters.split(''), rng(g.seed));
+    function draw() {
+      main.innerHTML = scoreHtml('kelime') +
+        '<p>Bu harflerle anlamlı kelimeler kur, en az 3 harf. Her harfi bir kelimede bir kez kullanabilirsin. 30 saniyede en çok kelimeyi bulan kazanır.</p>' +
+        '<div class="current" id="cur">' + cur.map(i => letters[i]).join('') + '</div>' +
+        '<div class="letters">' + letters.map((l, i) => '<button data-l="' + i + '" class="' + (cur.includes(i) ? 'used' : '') + '">' + l + '</button>').join('') + '</div>' +
+        '<div class="row"><button class="main" id="okBtn">Gönder</button><button id="delBtn">Sil</button><button id="clrBtn">Temizle</button><span id="msg" class="muted"></span></div>' +
+        '<p class="muted" style="margin-top:14px">Bulduğun kelimeler (' + found.size + ')</p><div class="found">' + [...found].map(w => '<span>' + w + '</span>').join('') + '</div>';
+      $('tm').textContent = left + ' sn';
+      main.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { const i = +b.dataset.l; if (state.paused || cur.includes(i)) return; cur.push(i); draw(); });
+      $('delBtn').onclick = () => { cur.pop(); draw(); };
+      $('clrBtn').onclick = () => { cur = []; draw(); };
+      $('okBtn').onclick = submit;
+    }
+    function submit() {
+      if (state.paused || state.game !== g) return;
+      const w = cur.map(i => letters[i]).join('');
+      let msg = '';
+      if (w.length < 3) msg = 'En az 3 harf.';
+      else if (found.has(w)) msg = w + ' zaten bulundu.';
+      else if (!valid.has(w)) msg = w + ' listede yok.';
+      else { found.add(w); addScore(1); msg = w + ' kabul edildi.'; if (found.size >= 6) unlock('kelimeci'); }
+      cur = []; draw(); $('msg').textContent = msg;
+    }
+    const botWords = shuffle(set.words, rng(g.seed + 7));
+    let botNext = 3 + Math.floor(g.r() * 3);
+    every(() => {
+      left--;
+      if ($('tm')) $('tm').textContent = Math.max(left, 0) + ' sn';
+      if (g.opp.bot && LIMIT - left >= botNext && botWords.length) { botWords.pop(); g.oppScore++; drawScore(); botNext += 3 + Math.floor(g.r() * 4); }
+      if (left <= 0) finish(false);
+    }, 1000);
+    document.onkeydown = (e) => { if (state.game === g && e.key === 'Enter') submit(); };
+    draw();
+  }
+
+  // ---------- sonuç ----------
+  function finish(oppLeft) {
+    const g = state.game; if (!g) return;
+    clearTimers();
+    state.game = null; state.paused = false; state.screen = 'result';
+    let win;
+    if (oppLeft) win = true;
+    else if (g.score !== g.oppScore) win = g.score > g.oppScore;
+    else if (g.mode === 'yaris' && g.myDone && (!g.oppDone || g.myDone < g.oppDone)) win = true;
+    else win = null;
+    // sıralama puanı: oyun puanı + oynama 5 + galibiyet 20
+    const base = g.mode === 'yaris' ? g.score * 5 : g.mode === 'kelime' ? g.score * 8 : g.score;
+    const pts = base + 5 + (win === true ? 20 : 0);
+    prof.points += pts; prof.games++; if (win === true) prof.wins++;
+    prof.board.push({ name: me.name, pts, mode: g.mode });
+    if (g.opp.remote) prof.board.push({ name: g.opp.name + ' (' + g.opp.city + ')', pts: (g.mode === 'yaris' ? g.oppScore * 5 : g.mode === 'kelime' ? g.oppScore * 8 : g.oppScore) + 5 + (win === false ? 20 : 0), mode: g.mode });
+    prof.board.sort((a, b) => b.pts - a.pts); prof.board = prof.board.slice(0, 8);
+    persist();
+    unlock('ilk'); if (win === true) unlock('galip'); if (prof.games >= 10) unlock('on');
+    if (g.opp.remote) unlock('uzak'); else if (!g.opp.bot) unlock('komsu');
+    checkRegionFirst();
+    const unit = g.mode === 'yaris' ? ' doğru' : g.mode === 'kelime' ? ' kelime' : ' puan';
+    let head;
+    if (oppLeft) head = 'Rakibin ayrıldı, tur sona erdi.';
+    else if (win === true) head = 'Kazandın!';
+    else if (win === false) head = g.opp.name + ' kazandı.';
+    else head = 'Berabere.';
+    let rankLine = '';
+    if (prof.share) { const l = distBoard(); const r = l.findIndex(x => x.mine); if (r >= 0) rankLine = esc(prof.city + ' ' + prof.dist) + ' sıralamasında ' + (r + 1) + '. sıradasın.'; }
+    else rankLine = 'İlçeni paylaşırsan bölge sıralamasına da girersin.';
+    main.innerHTML = '<div class="box" style="max-width:720px;margin:30px auto;text-align:center"><h1>' + esc(head) + '</h1>' +
+      '<p style="font-size:22px">' + esc(me.name) + ' ' + g.score + unit + ' · ' + esc(g.opp.name) + ' ' + g.oppScore + unit + '</p>' +
+      '<p>Bu turdan <b>' + pts + '</b> sıralama puanı kazandın. ' + rankLine + '</p>' +
+      '<div class="row" style="justify-content:center">' +
+      (isFriend(g.opp.name) ? '' : '<button id="addFr">' + esc(g.opp.name) + '\'i arkadaş ekle</button>') +
+      '<button id="againBtn">Tekrar oyna</button><button class="main" id="backBtn">İstasyona dön</button></div></div>';
+    $('backBtn').onclick = lobby;
+    $('againBtn').onclick = () => g.opp.bot ? startGame(g.mode, Math.floor(Math.random() * 1e9), g.opp) : pickMode(g.opp);
+    const af = $('addFr'); if (af) af.onclick = () => { addFriend(g.opp.name, g.opp.remote ? g.opp.city : 'Bu istasyonda tanıştınız'); if (!g.opp.bot) send({ t: 'friend', to: g.opp.id }); af.remove(); };
+  }
+  window.addEventListener('beforeunload', () => { if (state.game && !state.game.opp.bot) send({ t: 'leave', to: state.game.opp.id }); });
+
+  if (prof.name) { /* önceki ad kayıtlı, yine de giriş ekranını göster */ }
+  start();
+})();
+</script>
+</body>
+</html>
