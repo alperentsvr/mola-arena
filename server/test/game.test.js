@@ -14,14 +14,14 @@ let url;
 test.before(() => new Promise((r) => server.listen(0, () => { url = `ws://127.0.0.1:${server.address().port}/ws`; r(); })));
 test.after(() => new Promise((r) => server.close(r)));
 
-function client(name, ilce, strategy) {
+function client(name, ilce, strategy, mode) {
   const ws = new WebSocket(url);
   const log = [];
   const done = new Promise((resolve) => {
     ws.on("message", (raw) => {
       const m = JSON.parse(raw);
       log.push(m);
-      if (m.t === "welcome") ws.send(JSON.stringify({ t: "queue" }));
+      if (m.t === "welcome") ws.send(JSON.stringify(mode ? { t: "queue", mode } : { t: "queue" }));
       if (m.t === "question" && strategy) {
         const choice = strategy(m);
         if (choice !== null) ws.send(JSON.stringify({ t: "answer", index: m.index, choice }));
@@ -90,4 +90,42 @@ test("sıralama ilçe bazında tutulur", async () => {
   assert.ok(names.includes("Nilüfer") && names.includes("Gemlik"));
   assert.ok(!names.includes("Bot"));
   ws.close();
+});
+
+test("hoş geldin mesajı modları listeler", async () => {
+  const a = client("Liste", "Merkez", null);
+  const welcome = await new Promise((r) => a.ws.on("message", (raw) => { const m = JSON.parse(raw); if (m.t === "welcome") r(m); }));
+  assert.deepStrictEqual(welcome.modes.map((m) => m.id), ["bilgi", "kelime", "simsek"]);
+  a.ws.close();
+});
+
+test("kelime düellosu: karışık harfler doğru kelimeyi verir", async () => {
+  const a = client("Kelimeci", "Mudanya", () => 0, "kelime");
+  const b = client("Rakip2", "Gemlik", () => null, "kelime");
+  await Promise.all([a.done, b.done]);
+  const match = a.log.find((m) => m.t === "match");
+  assert.strictEqual(match.mode, "kelime");
+  assert.strictEqual(match.opponent.name, "Rakip2");
+  const qs = a.log.filter((m) => m.t === "question");
+  const reveals = a.log.filter((m) => m.t === "reveal");
+  assert.strictEqual(qs.length, 3);
+  qs.forEach((q, i) => {
+    assert.strictEqual(q.kind, "kelime");
+    const word = q.choices[reveals[i].correct];
+    assert.strictEqual([...q.letters].sort().join(""), [...word].sort().join(""));
+    assert.notStrictEqual(q.letters.join(""), word);
+    assert.strictEqual(new Set(q.choices).size, 4);
+  });
+  a.ws.close(); b.ws.close();
+});
+
+test("farklı modlardaki oyuncular eşleşmez", async () => {
+  const a = client("Bilgici", "Osmangazi", () => 0, "bilgi");
+  const b = client("Şimşekçi", "Nilüfer", () => 0, "simsek");
+  const [ea, eb] = await Promise.all([a.done, b.done]);
+  assert.strictEqual(a.log.find((m) => m.t === "match").opponent.bot, true);
+  assert.strictEqual(b.log.find((m) => m.t === "match").opponent.bot, true);
+  assert.strictEqual(b.log.find((m) => m.t === "match").mode, "simsek");
+  assert.ok(ea && eb);
+  a.ws.close(); b.ws.close();
 });

@@ -1,16 +1,23 @@
 # Mola Arena sunucusu
 
-Şarj molasındaki iki Togg sürücüsünü eşleştirip 7 soruluk bilgi düellosu oynatan WebSocket sunucusu.
+Şarj molasındaki iki Togg sürücüsünü eşleştirip düello oynatan WebSocket sunucusu.
+
+Modlar (her modun kendi eşleşme kuyruğu var):
+- `bilgi` Bilgi Düellosu: 7 soru, 12 sn. Yol, trafik ve elektrikli araç soruları.
+- `kelime` Kelime Düellosu: 7 soru, 10 sn. Karışık harflerden doğru kelimeyi bul.
+- `simsek` Şimşek Turu: 10 soru, 6 sn. İki türden karışık, hızlı olan kazanır.
+
+Eski uygulama mod göndermez ve Bilgi Düellosu oynar.
 Android Automotive uygulaması ayrı depoda: `mola-arena-aaos`.
 
-- Eşleşme kuyruğu: ilk gelen iki oyuncu eşleşir, 20 sn içinde rakip yoksa bot rakip gelir.
-- Soru başı 12 sn; doğru cevap 100 puan + hıza göre 50'ye kadar bonus.
+- Eşleşme kuyruğu: aynı modu seçen ilk iki oyuncu eşleşir, 20 sn içinde rakip yoksa bot rakip gelir.
+- Doğru cevap 100 puan + hıza göre 50'ye kadar bonus.
 - Rakip ayrılırsa kalan kazanır. İlçe ve sürücü sıralaması `data.json` dosyasında tutulur.
-- Adresler: `ws://HOST:PORT/ws`, `GET /health`, `GET /leaderboard`
+- Adresler: `ws://HOST:PORT/ws`, `GET /health`, `GET /modes`, `GET /leaderboard`
 
 ```
 npm ci
-npm test      # 5 test
+npm test      # 8 test
 npm start     # PORT yoksa 8080
 ```
 
