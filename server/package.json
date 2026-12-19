@@ -1,0 +1,19 @@
+{
+  "name": "mola-arena-server",
+  "version": "1.0.0",
+  "description": "Mola Arena eşleşme ve bilgi düellosu sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1 test/game.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
