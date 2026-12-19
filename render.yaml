@@ -1,0 +1,13 @@
+# Render Blueprint: Mola Arena sunucusu (ücretsiz plan).
+# Mevcut statik site (mola-arena) bu dosyadan yönetilmiyor ve etkilenmez.
+services:
+  - type: web
+    name: mola-arena-sunucu
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
